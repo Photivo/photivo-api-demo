@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #f7f7f8;
+  --color-card: #ffffff;
+  --color-ink: #18191a;
+  --color-heading: #111827;
+  --color-muted: #616466;
+  --color-line: #e6e9eb;
+  --color-line-strong: #d1d5db;
+  --color-sheet: #f1f2f3;
+  --color-slate: #374151;
+  --color-slate-hover: #111827;
+  --color-gold: #be9346;
+  --color-gold-ring: #a37a33;
+  --color-gold-ink: #8a6526;
+  --color-gold-soft: #f7f2e9;
+  --color-gold-line: #e7d6b8;
+  --color-danger: #b61717;
+  --color-danger-soft: #fdf2f2;
+  --color-danger-line: #f3cccc;
+  --color-ok: #047857;
+  --font-sans: Mulish, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-card: 8px;
+  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.04);
+  --shadow-raised: 0 1px 2px rgb(17 24 39 / 0.04), 0 4px 12px rgb(17 24 39 / 0.06);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-ring);
+  outline-offset: 2px;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  height: 2.25rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+  background: var(--color-card);
+  padding: 0 0.875rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--color-sheet);
+}
+
+button,
+a[href],
+summary,
+select,
+label,
+input[type="file"] {
+  cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within {
+    scroll-behavior: auto;
+  }
+}
