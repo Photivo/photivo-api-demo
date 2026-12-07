@@ -1,21 +1,27 @@
 import crypto from 'node:crypto';
 import express from 'express';
 
-import { asyncHandler, optionalCursor, requireId } from '../ids.js';
+import { asyncHandler, optionalCursor, requireId, requireIdList } from '../ids.js';
 import { sendProblem, publicProblem } from '../problem.js';
 import { destroySession, saveSession } from '../session.js';
 import { createPhotivoClient, expireAccessToken, forgetSession, PhotivoError, ReauthError } from '../photivo/http.js';
 import {
   createGallery,
   createSet,
+  deleteGallery,
+  deleteMedia,
+  deleteSet,
   getGallery,
   listGalleries,
   listGalleryTypes,
   listMedia,
   listSets,
+  moveMedia,
   publishGallery,
+  updateGallery,
+  updateSet,
 } from '../photivo/resources.js';
-import { hasScope, missingScopes, grantedScopes, SCOPE_DETAILS } from '../photivo/scopes.js';
+import { galleryAccess, hasScope, missingScopes, grantedScopes, SCOPE_DETAILS } from '../photivo/scopes.js';
 import { getStudio, presentStudio } from '../photivo/studio.js';
 import { presentGalleryDetail, presentGalleryList, presentGalleryTypes, presentMedia, presentSets } from '../present.js';
 import { statesMatch } from '../photivo/oauth.js';
@@ -92,6 +98,13 @@ function cleanText(raw) {
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
+function sendInvalid(res, detail) {
+  res.status(400).json({
+    problem: { status: 400, code: 'invalid_request', detail },
+    calls: [],
+  });
+}
+
 function sessionPayload(req, config) {
   const tokens = req.session.tokens;
   const startupCalls = req.session.startupCalls || [];
@@ -112,6 +125,7 @@ function sessionPayload(req, config) {
     startupCalls,
     studio: presentStudio(req.session.studio),
     grantedScopes: grantedScopes(tokens?.scope),
+    galleryAccess: tokens ? galleryAccess(tokens.scope) : null,
     missingScopes: tokens ? missingScopes(tokens.scope) : [],
     requestedScopes: SCOPE_DETAILS,
     expiresAt: tokens?.expiresAt || null,
@@ -391,6 +405,111 @@ export function apiRouter(config) {
 
     const gallery = await publishGallery(client, galleryId);
     res.json({ gallery: presentGalleryDetail(gallery), calls: req.calls });
+  }));
+
+  router.patch('/galleries/:galleryId', requireConnection, asyncHandler(async (req, res) => {
+    const galleryId = requireId(req.params.galleryId, 'Gallery');
+    const client = clientFor(req, config);
+
+    if (!requireScope(req, res, 'galleries.write')) {
+      return;
+    }
+
+    const name = cleanText(req.body?.name);
+
+    if (name.length < 1 || name.length > 200) {
+      sendInvalid(res, 'Gallery name must be 1 to 200 characters.');
+      return;
+    }
+
+    const gallery = await updateGallery(client, galleryId, { name });
+    res.json({ gallery: presentGalleryDetail(gallery), calls: req.calls });
+  }));
+
+  router.delete('/galleries/:galleryId', requireConnection, asyncHandler(async (req, res) => {
+    const galleryId = requireId(req.params.galleryId, 'Gallery');
+    const client = clientFor(req, config);
+
+    if (!requireScope(req, res, 'galleries.delete')) {
+      return;
+    }
+
+    await deleteGallery(client, galleryId);
+    res.json({ deleted: true, calls: req.calls });
+  }));
+
+  router.patch('/galleries/:galleryId/sets/:setId', requireConnection, asyncHandler(async (req, res) => {
+    const galleryId = requireId(req.params.galleryId, 'Gallery');
+    const setId = requireId(req.params.setId, 'Set');
+    const client = clientFor(req, config);
+
+    if (!requireScope(req, res, 'sets.write')) {
+      return;
+    }
+
+    const name = cleanText(req.body?.name);
+
+    if (name.length < 1 || name.length > 35) {
+      sendInvalid(res, 'Set names must be 1 to 35 characters.');
+      return;
+    }
+
+    const updated = await updateSet(client, galleryId, setId, { name });
+    res.json({
+      set: { setId: updated.setId || setId, name: updated.name || name },
+      calls: req.calls,
+    });
+  }));
+
+  router.delete('/galleries/:galleryId/sets/:setId', requireConnection, asyncHandler(async (req, res) => {
+    const galleryId = requireId(req.params.galleryId, 'Gallery');
+    const setId = requireId(req.params.setId, 'Set');
+    const client = clientFor(req, config);
+
+    if (!requireScope(req, res, 'sets.delete')) {
+      return;
+    }
+
+    await deleteSet(client, galleryId, setId);
+    res.json({ deleted: true, calls: req.calls });
+  }));
+
+  router.delete('/galleries/:galleryId/media', requireConnection, asyncHandler(async (req, res) => {
+    const galleryId = requireId(req.params.galleryId, 'Gallery');
+    const mediaIds = requireIdList(req.body?.mediaIds, 'Photos');
+    const client = clientFor(req, config);
+
+    if (!requireScope(req, res, 'media.delete')) {
+      return;
+    }
+
+    await deleteMedia(client, galleryId, { mediaIds });
+    res.json({ deletedCount: mediaIds.length, calls: req.calls });
+  }));
+
+  router.post('/galleries/:galleryId/media/move', requireConnection, asyncHandler(async (req, res) => {
+    const galleryId = requireId(req.params.galleryId, 'Gallery');
+    const mediaIds = requireIdList(req.body?.mediaIds, 'Photos');
+    const fromSetId = requireId(req.body?.fromSetId, 'Source set');
+    const toSetId = requireId(req.body?.toSetId, 'Target set');
+    const client = clientFor(req, config);
+
+    if (!requireScope(req, res, 'media.write')) {
+      return;
+    }
+
+    if (fromSetId === toSetId) {
+      sendInvalid(res, 'Pick a different set to move photos into.');
+      return;
+    }
+
+    const moved = await moveMedia(client, galleryId, { mediaIds, fromSetId, toSetId });
+    res.json({
+      movedCount: moved.movedCount,
+      fromSetId: moved.fromSetId,
+      toSetId: moved.toSetId,
+      calls: req.calls,
+    });
   }));
 
   router.use((err, req, res, next) => {

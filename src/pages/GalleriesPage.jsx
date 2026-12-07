@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { api } from '../api.js';
+import { AccessNote } from '../components/AccessNote.jsx';
 import { CallLog } from '../components/CallLog.jsx';
 import { ConnectPrompt } from '../components/ConnectPrompt.jsx';
 import { Problem } from '../components/Problem.jsx';
@@ -96,7 +97,8 @@ export function GalleriesPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className={titleClass}>Galleries</h1>
-          <p className={leadClass}>Galleries in the connected studio.</p>
+          <p className={leadClass}>Galleries this connection can reach.</p>
+          <AccessNote access={session.galleryAccess} />
         </div>
         {canWrite ? (
           <Link to="/galleries/new" className={primaryButtonClass}>New gallery</Link>

@@ -15,6 +15,17 @@ export function requireId(raw, label) {
   return raw;
 }
 
+export function requireIdList(raw, label, max = 100) {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > max) {
+    const error = new Error(`${label} must list 1 to ${max} ids.`);
+    error.status = 400;
+    error.code = 'invalid_request';
+    throw error;
+  }
+
+  return [...new Set(raw.map((item) => requireId(item, label)))];
+}
+
 export function optionalCursor(raw) {
   if (raw == null || raw === '') {
     return '';

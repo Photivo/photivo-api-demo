@@ -20,6 +20,14 @@ export function createGallery(client, body) {
   return client.request('/galleries', { method: 'POST', body });
 }
 
+export function updateGallery(client, galleryId, body) {
+  return client.request(idPath(galleryId), { method: 'PATCH', body });
+}
+
+export function deleteGallery(client, galleryId) {
+  return client.request(idPath(galleryId), { method: 'DELETE' });
+}
+
 export function listGalleryTypes(client) {
   return client.request('/gallery-types');
 }
@@ -40,6 +48,27 @@ export function listSets(client, galleryId, { limit, cursor }) {
 
 export function createSet(client, galleryId, body) {
   return client.request(idPath(galleryId, '/sets'), { method: 'POST', body });
+}
+
+export function updateSet(client, galleryId, setId, body) {
+  return client.request(idPath(galleryId, `/sets/${encodeURIComponent(setId)}`), {
+    method: 'PATCH',
+    body,
+  });
+}
+
+export function deleteSet(client, galleryId, setId) {
+  return client.request(idPath(galleryId, `/sets/${encodeURIComponent(setId)}`), {
+    method: 'DELETE',
+  });
+}
+
+export function deleteMedia(client, galleryId, body) {
+  return client.request(idPath(galleryId, '/media'), { method: 'DELETE', body });
+}
+
+export function moveMedia(client, galleryId, body) {
+  return client.request(idPath(galleryId, '/media/move'), { method: 'POST', body });
 }
 
 export function listMedia(client, galleryId, { setId, limit, cursor }) {

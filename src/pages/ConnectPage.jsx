@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { api } from '../api.js';
+import { AccessNote } from '../components/AccessNote.jsx';
 import { CallLog } from '../components/CallLog.jsx';
 import { Problem } from '../components/Problem.jsx';
 import { bytesLabel, minutesLeft } from '../format.js';
@@ -87,7 +88,7 @@ export function ConnectPage() {
         {session.connected ? (session.studio?.name || 'Connected studio') : 'Connect a studio'}
       </h1>
       <p className={leadClass}>
-        This app lists galleries, creates one, uploads JPEGs, and publishes. It calls the public Photivo API only.
+        This app lists, creates, renames, and deletes galleries and sets, uploads JPEGs, moves or deletes photos, and publishes. It calls the public Photivo API only. On the Photivo consent screen you choose Owned galleries only or All studio galleries.
       </p>
       {oauthError ? (
         <Problem
@@ -117,6 +118,8 @@ export function ConnectPage() {
           ) : (
             <p className="mt-2 text-sm">Photivo did not grant any scopes.</p>
           )}
+          <h3 className="mt-5 text-xs font-semibold text-muted">Gallery access</h3>
+          <AccessNote access={session.galleryAccess} />
           {session.missingScopes.length ? (
             <p className="mt-4 text-sm text-danger">
               Missing

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { api } from '../api.js';
+import { AccessNote } from '../components/AccessNote.jsx';
 import { CallLog } from '../components/CallLog.jsx';
 import { ConnectPrompt } from '../components/ConnectPrompt.jsx';
 import { PhotoGrid } from '../components/PhotoGrid.jsx';
@@ -9,7 +10,7 @@ import { Problem } from '../components/Problem.jsx';
 import { StatusPill } from '../components/StatusPill.jsx';
 import { formatWhen, httpUrl } from '../format.js';
 import { useSession } from '../session.jsx';
-import { fieldClass, labelClass, leadClass, linkClass, primaryButtonClass, secondaryButtonClass, sectionTitleClass, titleClass } from '../styles.js';
+import { dangerButtonClass, fieldClass, labelClass, leadClass, linkClass, primaryButtonClass, secondaryButtonClass, sectionTitleClass, titleClass } from '../styles.js';
 import { usePageTitle } from '../title.js';
 
 export function GalleryPage() {
@@ -27,6 +28,16 @@ export function GalleryPage() {
   const [busy, setBusy] = useState(false);
   const [pollNote, setPollNote] = useState('');
   const [paged, setPaged] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [renamingGallery, setRenamingGallery] = useState(false);
+  const [galleryName, setGalleryName] = useState('');
+  const [renamingSet, setRenamingSet] = useState(false);
+  const [renameSetName, setRenameSetName] = useState('');
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState(() => new Set());
+  const [moveTo, setMoveTo] = useState('');
+  const [actionError, setActionError] = useState(null);
+  const [notice, setNotice] = useState('');
   const setInputRef = useRef(null);
   usePageTitle(view?.gallery?.name || 'Gallery');
 
@@ -69,7 +80,7 @@ export function GalleryPage() {
       });
 
     return () => controller.abort();
-  }, [status, session, galleryId, requestedSet, reload]);
+  }, [status, session, galleryId, requestedSet, reload, refresh]);
 
   useEffect(() => {
     if (window.location.hash === '#add-set') {
@@ -161,6 +172,111 @@ export function GalleryPage() {
     }
   }
 
+  async function runAction(path, options, onDone) {
+    setActionError(null);
+    setNotice('');
+    setBusy(true);
+
+    try {
+      const body = await api(path, { ...options, csrf: session.csrf });
+      setCalls((current) => current.concat(body.calls || []));
+      onDone(body);
+    } catch (err) {
+      setActionError(err.problem);
+      setCalls((current) => current.concat(err.calls || []));
+      if (err.status === 401) {
+        await reload();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const galleryPath = `/api/galleries/${encodeURIComponent(galleryId)}`;
+
+  function handleRenameGallery(event) {
+    event.preventDefault();
+    runAction(galleryPath, { method: 'PATCH', body: { name: galleryName } }, () => {
+      setRenamingGallery(false);
+      setRefresh((n) => n + 1);
+    });
+  }
+
+  function handleDeleteGallery(name) {
+    if (!window.confirm(`Delete "${name || 'this gallery'}" and all of its sets and photos? This cannot be undone from this app.`)) {
+      return;
+    }
+
+    runAction(galleryPath, { method: 'DELETE' }, () => navigate('/galleries'));
+  }
+
+  function handleRenameSet(event) {
+    event.preventDefault();
+    runAction(`${galleryPath}/sets/${encodeURIComponent(activeSetId)}`, { method: 'PATCH', body: { name: renameSetName } }, () => {
+      setRenamingSet(false);
+      setRefresh((n) => n + 1);
+    });
+  }
+
+  function handleDeleteSet(name) {
+    if (!window.confirm(`Delete the set "${name || 'Untitled set'}" and its photos?`)) {
+      return;
+    }
+
+    runAction(`${galleryPath}/sets/${encodeURIComponent(activeSetId)}`, { method: 'DELETE' }, () => {
+      setRenamingSet(false);
+      setSelecting(false);
+      setSelected(new Set());
+      navigate(`/galleries/${encodeURIComponent(galleryId)}`);
+      setRefresh((n) => n + 1);
+    });
+  }
+
+  function toggleSelected(mediaId) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(mediaId)) {
+        next.delete(mediaId);
+      } else {
+        next.add(mediaId);
+      }
+      return next;
+    });
+  }
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+    setMoveTo('');
+  }
+
+  function handleMoveSelected() {
+    const count = selected.size;
+    runAction(
+      `${galleryPath}/media/move`,
+      { method: 'POST', body: { mediaIds: [...selected], fromSetId: activeSetId, toSetId: moveTo } },
+      () => {
+        stopSelecting();
+        setNotice(`Moved ${count} ${count === 1 ? 'photo' : 'photos'}.`);
+        setRefresh((n) => n + 1);
+      },
+    );
+  }
+
+  function handleDeleteSelected() {
+    const count = selected.size;
+
+    if (!window.confirm(`Delete ${count} ${count === 1 ? 'photo' : 'photos'}?`)) {
+      return;
+    }
+
+    runAction(`${galleryPath}/media`, { method: 'DELETE', body: { mediaIds: [...selected] } }, () => {
+      stopSelecting();
+      setNotice(`Deleted ${count} ${count === 1 ? 'photo' : 'photos'}.`);
+      setRefresh((n) => n + 1);
+    });
+  }
+
   async function handleLoadMore() {
     if (!view?.media?.nextCursor) {
       return;
@@ -230,6 +346,13 @@ export function GalleryPage() {
   const canWriteSets = session.grantedScopes.includes('sets.write');
   const canUpload = session.grantedScopes.includes('media.write');
   const canPublish = session.grantedScopes.includes('galleries.write');
+  const canRenameGallery = canPublish;
+  const canDeleteGallery = session.grantedScopes.includes('galleries.delete');
+  const canDeleteSet = session.grantedScopes.includes('sets.delete');
+  const canMove = canUpload;
+  const canDeleteMedia = session.grantedScopes.includes('media.delete');
+  const activeSet = (sets || []).find((set) => set.setId === activeSetId);
+  const otherSets = (sets || []).filter((set) => set.setId !== activeSetId);
   const publicUrl = httpUrl(gallery.url);
   const uploadTo = `/galleries/${encodeURIComponent(galleryId)}/upload${activeSetId ? `?set=${encodeURIComponent(activeSetId)}` : ''}`;
 
@@ -249,6 +372,7 @@ export function GalleryPage() {
             {gallery.setCount}
             {' sets'}
           </p>
+          <AccessNote access={session.galleryAccess} />
         </div>
         <StatusPill published={gallery.published} />
       </div>
@@ -279,7 +403,46 @@ export function GalleryPage() {
         ) : (
           <p className="text-sm text-danger">Publishing needs galleries.write.</p>
         )}
+        {canRenameGallery ? (
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            onClick={() => {
+              setGalleryName(gallery.name || '');
+              setRenamingGallery((open) => !open);
+            }}
+            disabled={busy}
+          >
+            Rename gallery
+          </button>
+        ) : null}
+        {canDeleteGallery ? (
+          <button type="button" className={dangerButtonClass} onClick={() => handleDeleteGallery(gallery.name)} disabled={busy}>
+            Delete gallery
+          </button>
+        ) : (
+          <p className="text-sm text-danger">Deleting a gallery needs galleries.delete.</p>
+        )}
       </div>
+      {renamingGallery ? (
+        <form className="mt-4 flex max-w-md flex-wrap items-end gap-2" onSubmit={handleRenameGallery}>
+          <div className="min-w-0 flex-1">
+            <label htmlFor="rename-gallery" className={labelClass}>Gallery name</label>
+            <input
+              id="rename-gallery"
+              className={fieldClass}
+              value={galleryName}
+              onChange={(event) => setGalleryName(event.target.value)}
+              maxLength={200}
+              required
+              disabled={busy}
+            />
+          </div>
+          <button type="submit" className={`${primaryButtonClass} h-10!`} disabled={busy}>Save name</button>
+        </form>
+      ) : null}
+      {notice ? <p className="mt-4 text-sm" role="status">{notice}</p> : null}
+      <Problem problem={actionError} />
       <div className="mt-8 flex flex-wrap items-center gap-1.5 border-t border-line pt-6">
         {(sets || []).map((set) => {
           const selected = set.setId === activeSetId;
@@ -295,6 +458,47 @@ export function GalleryPage() {
           );
         })}
       </div>
+      {activeSet ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {canWriteSets ? (
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              onClick={() => {
+                setRenameSetName(activeSet.name || '');
+                setRenamingSet((open) => !open);
+              }}
+              disabled={busy}
+            >
+              Rename set
+            </button>
+          ) : null}
+          {canDeleteSet ? (
+            <button type="button" className={dangerButtonClass} onClick={() => handleDeleteSet(activeSet.name)} disabled={busy}>
+              Delete set
+            </button>
+          ) : (
+            <p className="text-sm text-danger">Deleting a set needs sets.delete.</p>
+          )}
+        </div>
+      ) : null}
+      {renamingSet && activeSet ? (
+        <form className="mt-3 flex max-w-md flex-wrap items-end gap-2" onSubmit={handleRenameSet}>
+          <div className="min-w-0 flex-1">
+            <label htmlFor="rename-set" className={labelClass}>Set name</label>
+            <input
+              id="rename-set"
+              className={fieldClass}
+              value={renameSetName}
+              onChange={(event) => setRenameSetName(event.target.value)}
+              maxLength={35}
+              required
+              disabled={busy}
+            />
+          </div>
+          <button type="submit" className={`${primaryButtonClass} h-10!`} disabled={busy}>Save name</button>
+        </form>
+      ) : null}
       <form className="mt-4 flex max-w-md flex-wrap items-end gap-2" onSubmit={handleAddSet}>
         <div className="min-w-0 flex-1">
           <label htmlFor="add-set" className={labelClass}>New set name</label>
@@ -337,7 +541,56 @@ export function GalleryPage() {
       ) : null}
       {!noSet && !missingSet && mediaItems.length ? (
         <div className="mt-6">
-          <PhotoGrid media={mediaItems} />
+          {canMove || canDeleteMedia ? (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                disabled={busy}
+              >
+                {selecting ? 'Cancel selection' : 'Select photos'}
+              </button>
+              {selecting ? (
+                <>
+                  <span className="text-sm text-muted" role="status">{selected.size} selected</span>
+                  {canMove ? (
+                    <>
+                      <label htmlFor="move-to" className="sr-only">Move to set</label>
+                      <select
+                        id="move-to"
+                        className="h-9 rounded-md border border-line-strong bg-card px-2 text-sm text-ink"
+                        value={moveTo}
+                        onChange={(event) => setMoveTo(event.target.value)}
+                        disabled={busy || !otherSets.length}
+                      >
+                        <option value="">Move to set</option>
+                        {otherSets.map((set) => (
+                          <option key={set.setId} value={set.setId}>{set.name || 'Untitled set'}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className={primaryButtonClass}
+                        onClick={handleMoveSelected}
+                        disabled={busy || !selected.size || !moveTo}
+                      >
+                        Move
+                      </button>
+                    </>
+                  ) : null}
+                  {canDeleteMedia ? (
+                    <button type="button" className={dangerButtonClass} onClick={handleDeleteSelected} disabled={busy || !selected.size}>
+                      Delete selected
+                    </button>
+                  ) : (
+                    <p className="text-sm text-danger">Deleting photos needs media.delete.</p>
+                  )}
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          <PhotoGrid media={mediaItems} selectable={selecting} selected={selected} onToggle={toggleSelected} />
           {pollNote ? <p className="mt-4 text-sm" role="status">{pollNote}</p> : null}
           {paged && mediaItems.some((item) => !item.mediaReady) ? (
             <p className="mt-4 text-sm">Refresh the page to keep watching photos that are still processing.</p>
