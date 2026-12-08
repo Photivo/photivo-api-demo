@@ -1,6 +1,6 @@
 # Photivo API demo
 
-A small gallery app for the Photivo REST API. It lists, creates, renames, publishes, and deletes galleries, manages sets (create, rename, delete), uploads JPEG photos, and moves or deletes photos.
+A small gallery app for the Photivo REST API. It lists, creates, renames, publishes, unpublishes, and deletes galleries, manages sets (create, rename, delete), uploads JPEG photos, and moves or deletes photos.
 
 Photivo v1 is a confidential OAuth client. This Node process holds the client secret, the PKCE verifier, and the tokens. The browser never receives them.
 
@@ -38,7 +38,7 @@ Open `http://localhost:5178` and choose **Connect to Photivo**.
 
 If `.env` is missing, or `PHOTIVO_CLIENT_ID` or `PHOTIVO_CLIENT_SECRET` is empty, the demo stays up and serves a setup page. That page lists every `.env` value and the address to ask for an invite. Restart after you save the file.
 
-Upload, publish, rename, move, and delete write to a real studio. Deletes are soft deletes on Photivo's side, but this app has no undo. Use a test studio.
+Upload, publish, unpublish, rename, move, and delete write to a real studio. Deletes are soft deletes on Photivo's side, but this app has no undo. Use a test studio.
 
 `npm run build` then `npm start` serves the production build. A restart drops the in-memory session, so connect again.
 
@@ -52,6 +52,7 @@ Upload, publish, rename, move, and delete write to a real studio. Deletes are so
 | `/galleries/:galleryId` | Rename or delete the gallery, add, rename, or delete sets, select photos to move or delete |
 | `/galleries/:galleryId/upload` | JPEG upload |
 | `/galleries/:galleryId/publish` | Publish the gallery |
+| `/galleries/:galleryId/unpublish` | Unpublish the gallery |
 
 ## OAuth
 
@@ -70,6 +71,8 @@ The demo requests ten scopes: `studio.read`, `galleries.read`, `galleries.write`
 | Action | Route | Scope |
 | --- | --- | --- |
 | Rename gallery | `PATCH /galleries/{galleryId}` | `galleries.write` |
+| Publish gallery | `POST /galleries/{galleryId}/publish` | `galleries.write` |
+| Unpublish gallery | `POST /galleries/{galleryId}/unpublish` | `galleries.write` |
 | Delete gallery | `DELETE /galleries/{galleryId}` | `galleries.delete` |
 | Rename set | `PATCH /galleries/{galleryId}/sets/{setId}` | `sets.write` |
 | Delete set | `DELETE /galleries/{galleryId}/sets/{setId}` | `sets.delete` |
@@ -120,7 +123,7 @@ Add a call in `server/photivo/resources.js` and a route under `server/routes/api
 
 ## Not included
 
-Reorder, cover photos, video, passwords, and unpublish are not in this demo. Disconnect does not revoke the grant at Photivo.
+Reorder, cover photos, video, and passwords are not in this demo. Disconnect does not revoke the grant at Photivo.
 
 ## License
 

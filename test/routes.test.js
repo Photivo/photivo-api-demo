@@ -214,6 +214,72 @@ test('media delete and move validate input and forward the OpenAPI body', async 
   }
 });
 
+test('publish and unpublish return the updated gallery', async () => {
+  const app = await startApp(REQUESTED_SCOPE);
+  const stub = stubPhotivo((call) => ({
+    status: 200,
+    body: { ...GALLERY, published: call.path.endsWith('/publish') },
+  }));
+
+  try {
+    for (const [action, published] of [['publish', true], ['unpublish', false]]) {
+      const response = await send(app, 'POST', `/galleries/g1/${action}`);
+      assert.equal(response.status, 200, action);
+      const { gallery } = await response.json();
+      assert.equal(gallery.galleryId, 'g1');
+      assert.equal(gallery.published, published);
+    }
+
+    assert.deepEqual(stub.calls.map((c) => `${c.method} ${c.path}`), [
+      'POST /galleries/g1/publish',
+      'POST /galleries/g1/unpublish',
+    ]);
+    assert.deepEqual(stub.calls.map((c) => c.body), [undefined, undefined]);
+  } finally {
+    stub.restore();
+    await app.close();
+  }
+});
+
+test('publish and unpublish need galleries.write', async () => {
+  const app = await startApp('galleries.read');
+  const stub = stubPhotivo(() => ({ status: 200, body: GALLERY }));
+
+  try {
+    for (const action of ['publish', 'unpublish']) {
+      const response = await send(app, 'POST', `/galleries/g1/${action}`);
+      assert.equal(response.status, 403, action);
+      const json = await response.json();
+      assert.equal(json.problem.code, 'insufficient_scope');
+      assert.match(json.problem.detail, /galleries\.write/);
+    }
+
+    assert.equal(stub.calls.length, 0);
+  } finally {
+    stub.restore();
+    await app.close();
+  }
+});
+
+test('Photivo 404 on publish and unpublish passes through as a problem', async () => {
+  const app = await startApp(REQUESTED_SCOPE);
+  const stub = stubPhotivo(() => ({
+    status: 404,
+    body: { status: 404, code: 'not_found', detail: 'Gallery not found.' },
+  }));
+
+  try {
+    for (const action of ['publish', 'unpublish']) {
+      const response = await send(app, 'POST', `/galleries/missing/${action}`);
+      assert.equal(response.status, 404, action);
+      assert.equal((await response.json()).problem.code, 'not_found');
+    }
+  } finally {
+    stub.restore();
+    await app.close();
+  }
+});
+
 test('delete routes need their delete scope', async () => {
   const app = await startApp('galleries.read galleries.write sets.write media.write');
   const stub = stubPhotivo(() => ({ status: 204 }));

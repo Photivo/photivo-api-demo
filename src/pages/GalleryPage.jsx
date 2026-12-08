@@ -398,10 +398,12 @@ export function GalleryPage() {
         ) : (
           <p className="text-sm text-danger">Uploading needs media.write.</p>
         )}
-        {gallery.published ? null : canPublish ? (
-          <Link to={`/galleries/${encodeURIComponent(galleryId)}/publish`} className={secondaryButtonClass}>Publish gallery</Link>
+        {canPublish ? (
+          <Link to={`/galleries/${encodeURIComponent(galleryId)}/${gallery.published ? 'unpublish' : 'publish'}`} className={secondaryButtonClass}>
+            {gallery.published ? 'Unpublish gallery' : 'Publish gallery'}
+          </Link>
         ) : (
-          <p className="text-sm text-danger">Publishing needs galleries.write.</p>
+          <p className="text-sm text-danger">Publishing and unpublishing need galleries.write.</p>
         )}
         {canRenameGallery ? (
           <button

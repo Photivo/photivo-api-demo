@@ -22,7 +22,7 @@ export const GALLERIES_ALL = 'galleries.all';
 export const SCOPE_DETAILS = [
   { scope: 'studio.read', description: 'Read the studio host, image URL recipe, and upload limits.' },
   { scope: 'galleries.read', description: 'List galleries, read one gallery, and list gallery types.' },
-  { scope: 'galleries.write', description: 'Create, rename, and publish galleries.' },
+  { scope: 'galleries.write', description: 'Create, rename, publish, and unpublish galleries.' },
   { scope: 'galleries.delete', description: 'Delete galleries.' },
   { scope: 'sets.read', description: 'List sets in a gallery.' },
   { scope: 'sets.write', description: 'Create and rename sets.' },
@@ -40,6 +40,7 @@ export const REQUIRED_BY = {
   createGallery: 'galleries.write',
   updateGallery: 'galleries.write',
   publishGallery: 'galleries.write',
+  unpublishGallery: 'galleries.write',
   deleteGallery: 'galleries.delete',
   listSets: 'sets.read',
   createSet: 'sets.write',

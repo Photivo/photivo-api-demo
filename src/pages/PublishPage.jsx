@@ -7,10 +7,34 @@ import { ConnectPrompt } from '../components/ConnectPrompt.jsx';
 import { Problem } from '../components/Problem.jsx';
 import { StatusPill } from '../components/StatusPill.jsx';
 import { useSession } from '../session.jsx';
-import { cardClass, leadClass, primaryButtonClass, secondaryButtonClass, titleClass } from '../styles.js';
+import { cardClass, dangerButtonClass, leadClass, primaryButtonClass, secondaryButtonClass, titleClass } from '../styles.js';
 import { usePageTitle } from '../title.js';
 
-export function PublishPage() {
+const MODES = {
+  publish: {
+    title: 'Publish',
+    targetPublished: true,
+    explanation: 'Publishing makes this gallery visible at its link. You can unpublish it later.',
+    warning: 'Use a test studio. This publishes a real gallery.',
+    done: 'This gallery is already published.',
+    submit: 'Publish gallery',
+    submitting: 'Publishing…',
+    buttonClass: primaryButtonClass,
+  },
+  unpublish: {
+    title: 'Unpublish',
+    targetPublished: false,
+    explanation: 'Visitors with the link lose access until you publish this gallery again. Its photos and sets stay.',
+    warning: 'Use a test studio. This unpublishes a real gallery.',
+    done: 'This gallery is already unpublished.',
+    submit: 'Unpublish gallery',
+    submitting: 'Unpublishing…',
+    buttonClass: dangerButtonClass,
+  },
+};
+
+export function PublishPage({ mode = 'publish' }) {
+  const copy = MODES[mode];
   const { galleryId } = useParams();
   const navigate = useNavigate();
   const { status, session, reload } = useSession();
@@ -19,7 +43,7 @@ export function PublishPage() {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  usePageTitle('Publish');
+  usePageTitle(copy.title);
 
   useEffect(() => {
     if (status !== 'ready' || !session.connected || !galleryId) {
@@ -55,7 +79,7 @@ export function PublishPage() {
   if (status === 'loading' || (status === 'ready' && session.connected && loading && !problem)) {
     return (
       <div>
-        <h1 className={titleClass}>Publish</h1>
+        <h1 className={titleClass}>{copy.title}</h1>
         <p className={leadClass}>Loading this gallery.</p>
       </div>
     );
@@ -81,12 +105,13 @@ export function PublishPage() {
   }
 
   const canPublish = session.grantedScopes.includes('galleries.write');
+  const alreadyDone = gallery.published === copy.targetPublished;
 
-  async function handlePublish() {
+  async function handleSubmit() {
     setBusy(true);
     setProblem(null);
     try {
-      const body = await api(`/api/galleries/${encodeURIComponent(galleryId)}/publish`, {
+      const body = await api(`/api/galleries/${encodeURIComponent(galleryId)}/${mode}`, {
         method: 'POST',
         csrf: session.csrf,
       });
@@ -104,25 +129,29 @@ export function PublishPage() {
 
   return (
     <div className="max-w-xl">
-      <h1 className={`${titleClass} break-words`}>Publish {gallery.name || 'this gallery'}</h1>
+      <h1 className={`${titleClass} break-words`}>{copy.title} {gallery.name || 'this gallery'}</h1>
       <div className="mt-2"><StatusPill published={gallery.published} /></div>
       <section className={`${cardClass} mt-5 p-5 sm:p-6`}>
-        <p className="text-sm leading-6">
-          Publishing makes this gallery visible at its link. This API cannot unpublish it. You can unpublish in Photivo.
-        </p>
-        <p className="mt-3 rounded-md border border-gold-line bg-gold-soft px-3 py-2 text-sm text-ink">Use a test studio. This publishes a real gallery.</p>
+        {alreadyDone ? (
+          <p className="text-sm leading-6" role="status">{copy.done}</p>
+        ) : (
+          <>
+            <p className="text-sm leading-6">{copy.explanation}</p>
+            <p className="mt-3 rounded-md border border-gold-line bg-gold-soft px-3 py-2 text-sm text-ink">{copy.warning}</p>
+          </>
+        )}
         <Problem problem={problem} />
         <div className="mt-5 flex flex-wrap gap-2">
-          {gallery.published ? (
+          {alreadyDone ? (
             <Link to={`/galleries/${encodeURIComponent(galleryId)}`} className={primaryButtonClass}>Back to the gallery</Link>
           ) : canPublish ? (
-            <button type="button" className={primaryButtonClass} onClick={handlePublish} disabled={busy}>
-              {busy ? 'Publishing' : 'Publish gallery'}
+            <button type="button" className={copy.buttonClass} onClick={handleSubmit} disabled={busy}>
+              {busy ? copy.submitting : copy.submit}
             </button>
           ) : (
             <p className="text-sm text-danger">This connection is missing galleries.write.</p>
           )}
-          {gallery.published ? null : (
+          {alreadyDone ? null : (
             <Link to={`/galleries/${encodeURIComponent(galleryId)}`} className={secondaryButtonClass}>Cancel</Link>
           )}
         </div>

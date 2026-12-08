@@ -36,6 +36,10 @@ export function publishGallery(client, galleryId) {
   return client.request(idPath(galleryId, '/publish'), { method: 'POST' });
 }
 
+export function unpublishGallery(client, galleryId) {
+  return client.request(idPath(galleryId, '/unpublish'), { method: 'POST' });
+}
+
 export function listSets(client, galleryId, { limit, cursor }) {
   const query = new URLSearchParams({ limit: String(limit) });
 

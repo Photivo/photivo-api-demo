@@ -13,6 +13,7 @@ export const OPERATIONS = [
   { method: 'patch', path: '/galleries/{galleryId}', scope: 'galleries.write' },
   { method: 'delete', path: '/galleries/{galleryId}', scope: 'galleries.delete' },
   { method: 'post', path: '/galleries/{galleryId}/publish', scope: 'galleries.write' },
+  { method: 'post', path: '/galleries/{galleryId}/unpublish', scope: 'galleries.write' },
   { method: 'get', path: '/galleries/{galleryId}/sets', scope: 'sets.read' },
   { method: 'post', path: '/galleries/{galleryId}/sets', scope: 'sets.write' },
   { method: 'patch', path: '/galleries/{galleryId}/sets/{setId}', scope: 'sets.write' },

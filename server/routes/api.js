@@ -18,6 +18,7 @@ import {
   listSets,
   moveMedia,
   publishGallery,
+  unpublishGallery,
   updateGallery,
   updateSet,
 } from '../photivo/resources.js';
@@ -395,17 +396,22 @@ export function apiRouter(config) {
     res.json({ ...presentMedia(req.session.studio, payload), calls: req.calls });
   }));
 
-  router.post('/galleries/:galleryId/publish', requireConnection, asyncHandler(async (req, res) => {
-    const galleryId = requireId(req.params.galleryId, 'Gallery');
-    const client = clientFor(req, config);
+  function publishStateHandler(changeState) {
+    return asyncHandler(async (req, res) => {
+      const galleryId = requireId(req.params.galleryId, 'Gallery');
+      const client = clientFor(req, config);
 
-    if (!requireScope(req, res, 'galleries.write')) {
-      return;
-    }
+      if (!requireScope(req, res, 'galleries.write')) {
+        return;
+      }
 
-    const gallery = await publishGallery(client, galleryId);
-    res.json({ gallery: presentGalleryDetail(gallery), calls: req.calls });
-  }));
+      const gallery = await changeState(client, galleryId);
+      res.json({ gallery: presentGalleryDetail(gallery), calls: req.calls });
+    });
+  }
+
+  router.post('/galleries/:galleryId/publish', requireConnection, publishStateHandler(publishGallery));
+  router.post('/galleries/:galleryId/unpublish', requireConnection, publishStateHandler(unpublishGallery));
 
   router.patch('/galleries/:galleryId', requireConnection, asyncHandler(async (req, res) => {
     const galleryId = requireId(req.params.galleryId, 'Gallery');

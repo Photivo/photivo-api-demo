@@ -88,7 +88,7 @@ export function ConnectPage() {
         {session.connected ? (session.studio?.name || 'Connected studio') : 'Connect a studio'}
       </h1>
       <p className={leadClass}>
-        This app lists, creates, renames, and deletes galleries and sets, uploads JPEGs, moves or deletes photos, and publishes. It calls the public Photivo API only. On the Photivo consent screen you choose Owned galleries only or All studio galleries.
+        This app lists, creates, renames, and deletes galleries and sets, uploads JPEGs, moves or deletes photos, and publishes or unpublishes. It calls the public Photivo API only. On the Photivo consent screen you choose Owned galleries only or All studio galleries.
       </p>
       {oauthError ? (
         <Problem

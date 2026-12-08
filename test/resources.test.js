@@ -6,6 +6,8 @@ import {
   deleteMedia,
   deleteSet,
   moveMedia,
+  publishGallery,
+  unpublishGallery,
   updateGallery,
   updateSet,
 } from '../server/photivo/resources.js';
@@ -34,6 +36,16 @@ test('deleteGallery sends DELETE with no body', async () => {
   const client = recorder();
   await deleteGallery(client, 'g1');
   assert.deepEqual(client.seen[0], { path: '/galleries/g1', options: { method: 'DELETE' } });
+});
+
+test('publishGallery and unpublishGallery POST with no body', async () => {
+  const client = recorder();
+  await publishGallery(client, 'g1');
+  await unpublishGallery(client, 'g1');
+  assert.deepEqual(client.seen, [
+    { path: '/galleries/g1/publish', options: { method: 'POST' } },
+    { path: '/galleries/g1/unpublish', options: { method: 'POST' } },
+  ]);
 });
 
 test('updateSet and deleteSet address the set under its gallery', async () => {
